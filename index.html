@@ -43,6 +43,7 @@
       margin-top: 12px;
       font-size: 14px;
       color: #c4b5fd;
+      word-break: break-word;
     }
   </style>
 </head>
@@ -61,9 +62,17 @@
     const status = document.getElementById("status");
     const call = new BolnaWebCall({ sessionUrl: "/api/bolna-session" });
 
+    let lastEndReason = "";
+
     call.on("state-change", (state) => {
-      status.textContent = "Status: " + state;
+      if (state === "ended" && lastEndReason) {
+        status.textContent = `Status: ended (${lastEndReason})`;
+      } else {
+        status.textContent = "Status: " + state;
+      }
+
       if (state === "active" || state === "connecting" || state === "ringing") {
+        lastEndReason = "";
         btn.textContent = "End Call";
         btn.classList.add("active");
       } else {
@@ -72,8 +81,14 @@
       }
     });
 
+    call.on("call-end", ({ reason }) => {
+      lastEndReason = reason || "unknown";
+      status.textContent = `Call ended: ${lastEndReason}`;
+    });
+
     call.on("error", (err) => {
-      status.textContent = "Error: " + (err.message || err.code);
+      const code = err?.code ? `[${err.code}] ` : "";
+      status.textContent = `Error: ${code}${err?.message || "Unknown error"}`;
     });
 
     btn.onclick = async () => {
@@ -81,6 +96,7 @@
       if (state === "active" || state === "connecting" || state === "ringing") {
         await call.stop();
       } else {
+        lastEndReason = "";
         await call.start();
       }
     };
